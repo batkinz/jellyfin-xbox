@@ -31,6 +31,11 @@ public interface ISettingsManager
     bool AutoRefreshRate { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether playback keeps the current HDMI output mode.
+    /// </summary>
+    bool KeepHdmiMode { get; set; }
+
+    /// <summary>
     /// Gets or sets the video player used for playback.
     /// </summary>
     PlayerMode PlayerMode { get; set; }
