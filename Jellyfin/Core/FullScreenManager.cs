@@ -23,6 +23,7 @@ public sealed class FullScreenManager : IFullScreenManager
     private readonly Frame _frame;
     private readonly DisplayRequest _displayRequest;
     private readonly ILogger<FullScreenManager> _logger;
+    private bool _restoreDisplayMode;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FullScreenManager"/> class.
@@ -187,20 +188,24 @@ public sealed class FullScreenManager : IFullScreenManager
         {
             if (args != null)
             {
-                try
+                if (!Central.Settings.KeepHdmiMode)
                 {
-                    var videoWidth = (uint)args.GetNamedNumber("videoWidth");
-                    var videoHeight = (uint)args.GetNamedNumber("videoHeight");
-                    var videoFrameRate = args.GetNamedNumber("videoFrameRate");
-                    var videoRangeType = args.GetNamedString("videoRangeType");
+                    try
+                    {
+                        var videoWidth = (uint)args.GetNamedNumber("videoWidth");
+                        var videoHeight = (uint)args.GetNamedNumber("videoHeight");
+                        var videoFrameRate = args.GetNamedNumber("videoFrameRate");
+                        var videoRangeType = args.GetNamedString("videoRangeType");
 
-                    var hdmiDisplayInformation = HdmiDisplayInformation.GetForCurrentView();
-                    var hdmiDisplayHdrOption = GetHdmiDisplayHdrOption(hdmiDisplayInformation, videoRangeType);
-                    await SwitchToBestDisplayMode(videoWidth, videoHeight, videoFrameRate, hdmiDisplayHdrOption).ConfigureAwait(true);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to set display mode.");
+                        var hdmiDisplayInformation = HdmiDisplayInformation.GetForCurrentView();
+                        var hdmiDisplayHdrOption = GetHdmiDisplayHdrOption(hdmiDisplayInformation, videoRangeType);
+                        _restoreDisplayMode = true;
+                        await SwitchToBestDisplayMode(videoWidth, videoHeight, videoFrameRate, hdmiDisplayHdrOption).ConfigureAwait(true);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Failed to set display mode.");
+                    }
                 }
 
                 try
@@ -229,7 +234,11 @@ public sealed class FullScreenManager : IFullScreenManager
         _logger.LogInformation("Exit Fullscreen");
         if (AppUtils.IsXbox)
         {
-            await SetDefaultDisplayModeAsync().ConfigureAwait(true);
+            if (_restoreDisplayMode)
+            {
+                await SetDefaultDisplayModeAsync().ConfigureAwait(true);
+                _restoreDisplayMode = false;
+            }
         }
         else
         {

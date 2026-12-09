@@ -212,6 +212,9 @@ You might encounter bugs when running on a PC.</value>
   <data name="Settings.Values.AutoResolution.Unsupported.Text" xml:space="preserve">
     <value>Display resolution is not supported on this device.</value>
   </data>
+  <data name="Settings.Values.KeepHdmiMode.Text" xml:space="preserve">
+    <value>Keep the current HDMI mode during playback</value>
+  </data>
   <data name="UrlValidation.Error.General.Text" xml:space="preserve">
     <value>Could not connect to the server at "{0}". Error:
 
