@@ -30,7 +30,6 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
     private HdmiDisplayInformation _currentHdmiDisplayInformation;
     private bool _autoRefreshRate;
     private bool _autoResolution;
-    private bool _keepHdmiMode;
     private bool _forceEnableTvMode;
     private bool _forceEnable4KSupport;
     private bool _forceEnableHevcSupport;
@@ -50,7 +49,6 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         _stringLocalizer = stringLocalizer;
         AutoRefreshRate = Central.Settings.AutoRefreshRate;
         AutoResolution = Central.Settings.AutoResolution;
-        KeepHdmiMode = Central.Settings.KeepHdmiMode;
         ForceEnableTvMode = Central.Settings.ForceEnableTvMode;
         ForceEnable4KSupport = Central.Settings.ForceEnable4KSupport;
         ForceEnableHevcSupport = Central.Settings.ForceEnableHevcSupport;
@@ -162,33 +160,7 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
     public HdmiDisplayInformation CurrentHdmiDisplayInformation
     {
         get => _currentHdmiDisplayInformation;
-        set
-        {
-            if (SetProperty(ref _currentHdmiDisplayInformation, value))
-            {
-                OnPropertyChanged(nameof(CanMatchDisplayMode));
-            }
-        }
-    }
-
-    /// <summary>
-    /// Gets a value indicating whether playback can change the HDMI output mode.
-    /// </summary>
-    public bool CanMatchDisplayMode => CurrentHdmiDisplayInformation != null && !KeepHdmiMode;
-
-    /// <summary>
-    /// Gets or sets a value indicating whether playback keeps the current HDMI output mode.
-    /// </summary>
-    public bool KeepHdmiMode
-    {
-        get => _keepHdmiMode;
-        set
-        {
-            if (SetProperty(ref _keepHdmiMode, value))
-            {
-                OnPropertyChanged(nameof(CanMatchDisplayMode));
-            }
-        }
+        set => SetProperty(ref _currentHdmiDisplayInformation, value);
     }
 
     /// <summary>
@@ -277,7 +249,6 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         {
             Central.Settings.AutoRefreshRate = AutoRefreshRate;
             Central.Settings.AutoResolution = AutoResolution;
-            Central.Settings.KeepHdmiMode = KeepHdmiMode;
         }
 
         Central.Settings.ForceEnableTvMode = ForceEnableTvMode;

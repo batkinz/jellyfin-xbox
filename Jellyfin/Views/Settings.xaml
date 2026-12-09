@@ -133,38 +133,24 @@
                         <RowDefinition Height="Auto" MinHeight="35"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto" MinHeight="35"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto" MinHeight="35"/>
                         <RowDefinition Height="Auto" MinHeight="35"/>
                         <RowDefinition Height="Auto" MinHeight="35"/>
                         <RowDefinition Height="Auto" MinHeight="120"/>
                         <RowDefinition Height="Auto" MinHeight="70"/>
                     </Grid.RowDefinitions>
 
-                    <CheckBox
-                        Grid.Row="0"
-                        x:Name="checkBoxKeepHdmiMode"
-                        IsChecked="{Binding KeepHdmiMode, Mode=TwoWay}"
+                    <CheckBox                        
+                        IsChecked="{Binding AutoRefreshRate, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
                         IsEnabled="{Binding CurrentHdmiDisplayInformation, Converter={StaticResource NullToBooleanInverseConverter}}"
-                        Content="{localize:Localize Key=Settings.Values.KeepHdmiMode.Text}">
+                        Grid.Row="0"
+                        Name="checkBoxAutoRefreshRate"
+                        Content="{localize:Localize Key=Settings.Values.AutoRefresh.Text}">
                         <interactivity:Interaction.Behaviors>
                             <behaviors:AutoFocusBehavior FocusOnEnable="True" />
                         </interactivity:Interaction.Behaviors>
                     </CheckBox>
-                    <TextBlock
-                        Grid.Row="1"
-                        Margin="24,0,0,8"
-                        FontSize="{StaticResource FontM}"
-                        TextWrapping="Wrap"
-                        Visibility="{Binding CurrentHdmiDisplayInformation, Converter={StaticResource NullToVisibilityConverter}}"
-                        Text="{localize:Localize Key=Settings.Values.KeepHdmiMode.Hint.Text}" />
-                    <CheckBox
-                        IsChecked="{Binding AutoRefreshRate, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
-                        IsEnabled="{Binding CanMatchDisplayMode}"
-                        Grid.Row="2"
-                        Content="{localize:Localize Key=Settings.Values.AutoRefresh.Text}" />
-                    <TextBlock Visibility="{Binding ElementName=checkBoxKeepHdmiMode, Path=IsEnabled, Converter={StaticResource BooleanVisibilityInverseConverter}}"
-                               Grid.Row="3"
+                    <TextBlock Visibility="{Binding ElementName=checkBoxAutoRefreshRate, Path=IsEnabled, Converter={StaticResource BooleanVisibilityInverseConverter}}"
+                               Grid.Row="1"
                                TextWrapping="Wrap"
                                FontSize="{StaticResource FontM}"
                                Foreground="{StaticResource DangerColor}"
@@ -172,12 +158,12 @@
 
                     <CheckBox
                         IsChecked="{Binding AutoResolution, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
-                        IsEnabled="{Binding CanMatchDisplayMode}"
+                        IsEnabled="{Binding CurrentHdmiDisplayInformation, Converter={StaticResource NullToBooleanInverseConverter}}"
                         Content="{localize:Localize Key=Settings.Values.AutoResolution.Text}"
                         Foreground="White" FontSize="{StaticResource FontL}"
-                        Grid.Row="4" />
-                    <TextBlock Visibility="{Binding ElementName=checkBoxKeepHdmiMode, Path=IsEnabled, Converter={StaticResource BooleanVisibilityInverseConverter}}"
-                               Grid.Row="5"
+                        Grid.Row="2" />
+                    <TextBlock Visibility="{Binding ElementName=checkBoxAutoRefreshRate, Path=IsEnabled, Converter={StaticResource BooleanVisibilityInverseConverter}}"
+                               Grid.Row="3"
                                TextWrapping="Wrap"
                                FontSize="{StaticResource FontM}"
                                Text="{localize:Localize Key=Settings.Values.AutoResolution.Unsupported.Text}"
@@ -187,23 +173,23 @@
                         IsChecked="{Binding ForceEnableTvMode, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
                         Content="{localize:Localize Key=Settings.Values.ForceEnableTV.Text}"
                         Foreground="White" FontSize="{StaticResource FontL}"
-                        Grid.Row="6" />
+                        Grid.Row="4" />
 
                     <CheckBox
                         IsChecked="{Binding ForceEnable4KSupport, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
                         Content="{localize:Localize Key=Settings.Values.ForceEnable4KSupport.Text}"
                         Foreground="White" FontSize="{StaticResource FontL}"
-                        Grid.Row="7" />
+                        Grid.Row="5" />
 
                     <CheckBox
                         IsChecked="{Binding ForceEnableHevcSupport, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
                         Content="{localize:Localize Key=Settings.Values.ForceEnableHevcSupport.Text}"
                         Foreground="White" FontSize="{StaticResource FontL}"
                         
-                        Grid.Row="8" />
+                        Grid.Row="6" />
 
                     <controls:DockPanel Grid.Column="0"
-                                Grid.Row="9"
+                                Grid.Row="7"
                                 Margin="5,5,5,0"
                                 LastChildFill="True"
                                 HorizontalAlignment="Stretch">
@@ -234,7 +220,7 @@
                     </controls:DockPanel>
 
                     <Grid Grid.Column="0"
-                          Grid.Row="10"
+                          Grid.Row="8"                            
                           Margin="0,5,5,0"
                           HorizontalAlignment="Stretch">
                         <local:CultureSelector 

@@ -14,7 +14,6 @@ public class SettingsManager : ISettingsManager
     private string _settingsServerVersion = "SERVER_VERSION";
     private string _autoResolution = "AUTO_RESOLUTION";
     private string _autoRefreshRate = "AUTO_REFRESH_RATE";
-    private string _keepHdmiMode = "KEEP_HDMI_MODE";
     private string _forceEnableTvMode = "FORCE_TV_MODE";
     private string _forceEnable4KSupport = "FORCE_4K_SUPPORT";
     private string _forceEnableHevcSupport = "FORCE_HEVC_SUPPORT";
@@ -93,13 +92,6 @@ public class SettingsManager : ISettingsManager
     {
         get => GetProperty<bool>(_autoRefreshRate);
         set => SetProperty(_autoRefreshRate, value);
-    }
-
-    /// <inheritdoc />
-    public bool KeepHdmiMode
-    {
-        get => GetProperty<bool>(_keepHdmiMode);
-        set => SetProperty(_keepHdmiMode, value);
     }
 
     /// <summary>
