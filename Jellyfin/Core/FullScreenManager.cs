@@ -112,18 +112,21 @@ public sealed class FullScreenManager : IFullScreenManager, IDisposable
             return new[] { prePlaybackMode };
         }
 
-        var matchingModes =
-            from mode in hdmiDisplayInformation.GetSupportedDisplayModes()
-            where !mode.StereoEnabled
+        return hdmiDisplayInformation.GetSupportedDisplayModes()
+            .Where(mode => !mode.StereoEnabled
                 && mode.ResolutionWidthInRawPixels == prePlaybackMode.ResolutionWidthInRawPixels
-                && mode.ResolutionHeightInRawPixels == prePlaybackMode.ResolutionHeightInRawPixels
-            let frameMultiple = Math.Round(mode.RefreshRate / videoFrameRate)
-            let refreshRateError = Math.Abs(mode.RefreshRate - (frameMultiple * videoFrameRate))
-            where frameMultiple >= 1 && refreshRateError <= 0.5
-            orderby refreshRateError, mode.RefreshRate
-            select mode;
-
-        return matchingModes.Concat(new[] { prePlaybackMode });
+                && mode.ResolutionHeightInRawPixels == prePlaybackMode.ResolutionHeightInRawPixels)
+            .Select(mode =>
+            {
+                var frameMultiple = Math.Round(mode.RefreshRate / videoFrameRate);
+                var refreshRateError = Math.Abs(mode.RefreshRate - (frameMultiple * videoFrameRate));
+                return (mode, frameMultiple, refreshRateError);
+            })
+            .Where(match => match.frameMultiple >= 1 && match.refreshRateError <= 0.5)
+            .OrderBy(match => match.refreshRateError)
+            .ThenBy(match => match.mode.RefreshRate)
+            .Select(match => match.mode)
+            .Concat(new[] { prePlaybackMode });
     }
 
     private HdmiDisplayHdrOption GetHdmiDisplayHdrOption(HdmiDisplayInformation hdmiDisplayInformation, string videoRangeType)
