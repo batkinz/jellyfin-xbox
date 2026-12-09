@@ -112,18 +112,18 @@ public sealed class FullScreenManager : IFullScreenManager, IDisposable
             return new[] { prePlaybackMode };
         }
 
-        // Prefer the lowest refresh rate that can show every video frame the same number of times.
-        return hdmiDisplayInformation.GetSupportedDisplayModes()
-            .Where(mode => !mode.StereoEnabled
+        var matchingModes =
+            from mode in hdmiDisplayInformation.GetSupportedDisplayModes()
+            where !mode.StereoEnabled
                 && mode.ResolutionWidthInRawPixels == prePlaybackMode.ResolutionWidthInRawPixels
-                && mode.ResolutionHeightInRawPixels == prePlaybackMode.ResolutionHeightInRawPixels)
-            .Where(mode =>
-            {
-                var frameMultiple = Math.Round(mode.RefreshRate / videoFrameRate);
-                return frameMultiple >= 1 && Math.Abs(mode.RefreshRate - (frameMultiple * videoFrameRate)) <= 0.5;
-            })
-            .OrderBy(mode => mode.RefreshRate)
-            .Concat(new[] { prePlaybackMode });
+                && mode.ResolutionHeightInRawPixels == prePlaybackMode.ResolutionHeightInRawPixels
+            let frameMultiple = Math.Round(mode.RefreshRate / videoFrameRate)
+            let refreshRateError = Math.Abs(mode.RefreshRate - (frameMultiple * videoFrameRate))
+            where frameMultiple >= 1 && refreshRateError <= 0.5
+            orderby refreshRateError, mode.RefreshRate
+            select mode;
+
+        return matchingModes.Concat(new[] { prePlaybackMode });
     }
 
     private HdmiDisplayHdrOption GetHdmiDisplayHdrOption(HdmiDisplayInformation hdmiDisplayInformation, string videoRangeType)
