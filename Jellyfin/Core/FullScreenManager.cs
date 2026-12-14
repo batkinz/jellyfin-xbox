@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using Jellyfin.Core.Contract;
@@ -41,57 +40,71 @@ public sealed class FullScreenManager : IFullScreenManager
         _logger = logger;
     }
 
-    private async Task SwitchToBestDisplayMode(uint videoWidth, uint videoHeight, double videoFrameRate, string videoRangeType)
+    private Task SwitchToBestDisplayModeAsync(uint videoWidth, uint videoHeight, double videoFrameRate, string videoRangeType)
     {
-        var keepResolution = videoRangeType == "SDR" && !Central.Settings.AutoResolution;
-        if (keepResolution && !Central.Settings.AutoRefreshRate)
+        if (videoRangeType == "SDR" && !Central.Settings.AutoResolution)
         {
-            await SetDefaultDisplayModeAsync().ConfigureAwait(true);
-            return;
+            return MatchRefreshRateAsync(videoFrameRate);
         }
 
-        var hdmiDisplayInformation = HdmiDisplayInformation.GetForCurrentView();
-        if (hdmiDisplayInformation?.GetCurrentDisplayMode() is not { } currentMode)
+        if (!TryGetCurrentDisplay(out var display, out var currentMode))
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var hdmiDisplayHdrOption = keepResolution ? HdmiDisplayHdrOption.None : GetHdmiDisplayHdrOption(hdmiDisplayInformation, videoRangeType);
-        var bestDisplayMode = (keepResolution
-            ? GetRefreshRateMatches(hdmiDisplayInformation, _originalMode ?? currentMode, videoFrameRate)
-            : GetBestDisplayMode(hdmiDisplayInformation, videoWidth, videoHeight, videoFrameRate, hdmiDisplayHdrOption)).ToArray();
-        if (bestDisplayMode.Length > 0)
-        {
-            _logger.LogInformation(
-                    "Found best match display mode for requested {width}x{height} at {framerate} and {displayOption}",
-                    videoWidth,
-                    videoHeight,
-                    videoFrameRate,
-                    hdmiDisplayHdrOption);
+        var hdrOption = GetHdmiDisplayHdrOption(display, videoRangeType);
+        var modes = GetBestDisplayMode(display, videoWidth, videoHeight, videoFrameRate, hdrOption);
+        return ApplyDisplayModeAsync(display, currentMode, modes, skipCurrentMode: false);
+    }
 
-            foreach (var item in bestDisplayMode)
+    private Task MatchRefreshRateAsync(double frameRate)
+    {
+        if (!Central.Settings.AutoRefreshRate)
+        {
+            return SetDefaultDisplayModeAsync();
+        }
+
+        if (!TryGetCurrentDisplay(out var display, out var currentMode))
+        {
+            return Task.CompletedTask;
+        }
+
+        var modes = GetRefreshRateMatches(display, _originalMode ?? currentMode, frameRate);
+        return ApplyDisplayModeAsync(display, currentMode, modes, skipCurrentMode: true);
+    }
+
+    private static bool TryGetCurrentDisplay(out HdmiDisplayInformation display, out HdmiDisplayMode currentMode)
+    {
+        display = HdmiDisplayInformation.GetForCurrentView();
+        currentMode = display?.GetCurrentDisplayMode();
+        return currentMode != null;
+    }
+
+    private async Task ApplyDisplayModeAsync(
+        HdmiDisplayInformation display,
+        HdmiDisplayMode currentMode,
+        IEnumerable<HdmiDisplayMode> modes,
+        bool skipCurrentMode)
+    {
+        foreach (var mode in modes)
+        {
+            if (skipCurrentMode && mode.IsEqual(currentMode))
             {
-                if (keepResolution && item.IsEqual(currentMode))
-                {
-                    return;
-                }
-
-                _logger.LogInformation(
-                    "Try to activate {width}x{height} at {framerate} and {colorspace}",
-                    item.ResolutionWidthInRawPixels,
-                    item.ResolutionHeightInRawPixels,
-                    item.RefreshRate,
-                    item.ColorSpace);
-
-                if (await hdmiDisplayInformation
-                    ?.RequestSetCurrentDisplayModeAsync(item))
-                {
-                    _originalMode ??= currentMode;
-                    return;
-                }
+                return;
             }
 
-            _logger.LogInformation("No best match found, default display mode.");
+            _logger.LogInformation(
+                "Try to activate {Width}x{Height} at {FrameRate} and {ColorSpace}",
+                mode.ResolutionWidthInRawPixels,
+                mode.ResolutionHeightInRawPixels,
+                mode.RefreshRate,
+                mode.ColorSpace);
+
+            if (await display.RequestSetCurrentDisplayModeAsync(mode))
+            {
+                _originalMode ??= currentMode;
+                return;
+            }
         }
 
         await SetDefaultDisplayModeAsync().ConfigureAwait(true);
@@ -99,16 +112,26 @@ public sealed class FullScreenManager : IFullScreenManager
 
     private static IEnumerable<HdmiDisplayMode> GetRefreshRateMatches(HdmiDisplayInformation display, HdmiDisplayMode original, double frameRate)
     {
+        if (frameRate <= 0 || double.IsNaN(frameRate) || double.IsInfinity(frameRate))
+        {
+            return Enumerable.Empty<HdmiDisplayMode>();
+        }
+
         // Match whole multiples at the original resolution, e.g. 50 Hz for 25 fps.
-        return from mode in display.GetSupportedDisplayModes()
-               where frameRate > 0 && !double.IsInfinity(frameRate) && !mode.StereoEnabled
-                   && mode.ResolutionWidthInRawPixels == original.ResolutionWidthInRawPixels
-                   && mode.ResolutionHeightInRawPixels == original.ResolutionHeightInRawPixels
-               let multiple = Math.Round(mode.RefreshRate / frameRate)
-               let error = Math.Abs(mode.RefreshRate - (multiple * frameRate))
-               where multiple >= 1 && error <= 0.5
-               orderby error, mode.RefreshRate
-               select mode;
+        return display.GetSupportedDisplayModes()
+            .Where(mode => !mode.StereoEnabled
+                && mode.ResolutionWidthInRawPixels == original.ResolutionWidthInRawPixels
+                && mode.ResolutionHeightInRawPixels == original.ResolutionHeightInRawPixels)
+            .Select(mode =>
+            {
+                var multiple = Math.Round(mode.RefreshRate / frameRate);
+                var error = Math.Abs(mode.RefreshRate - (multiple * frameRate));
+                return (Mode: mode, Multiple: multiple, Error: error);
+            })
+            .Where(match => match.Multiple >= 1 && match.Error <= 0.5)
+            .OrderBy(match => match.Error)
+            .ThenBy(match => match.Mode.RefreshRate)
+            .Select(match => match.Mode);
     }
 
     private HdmiDisplayHdrOption GetHdmiDisplayHdrOption(HdmiDisplayInformation hdmiDisplayInformation, string videoRangeType)
@@ -236,7 +259,7 @@ public sealed class FullScreenManager : IFullScreenManager
                     var videoFrameRate = args.GetNamedNumber("videoFrameRate");
                     var videoRangeType = args.GetNamedString("videoRangeType");
 
-                    await SwitchToBestDisplayMode(videoWidth, videoHeight, videoFrameRate, videoRangeType).ConfigureAwait(true);
+                    await SwitchToBestDisplayModeAsync(videoWidth, videoHeight, videoFrameRate, videoRangeType).ConfigureAwait(true);
                 }
                 catch (Exception ex)
                 {
