@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Jellyfin.Core.Contract;
+using Jellyfin.Core.Display;
 using Jellyfin.Utils;
 using Microsoft.Extensions.Logging;
 using Windows.Data.Json;
@@ -40,44 +41,36 @@ public sealed class FullScreenManager : IFullScreenManager
         _logger = logger;
     }
 
-    private Task SwitchToBestDisplayModeAsync(uint videoWidth, uint videoHeight, double videoFrameRate, string videoRangeType)
+    private Task SwitchToBestDisplayModeAsync(DisplayModeSelector<HdmiDisplayMode> selector)
     {
-        if (videoRangeType == "SDR" && !Central.Settings.AutoResolution)
-        {
-            return MatchRefreshRateAsync(videoFrameRate);
-        }
-
-        if (!TryGetCurrentDisplay(out var display, out var currentMode))
-        {
-            return Task.CompletedTask;
-        }
-
-        var hdrOption = GetHdmiDisplayHdrOption(display, videoRangeType);
-        var modes = GetBestDisplayMode(display, videoWidth, videoHeight, videoFrameRate, hdrOption);
-        return ApplyDisplayModeAsync(display, currentMode, modes, skipCurrentMode: false);
-    }
-
-    private Task MatchRefreshRateAsync(double frameRate)
-    {
-        if (!Central.Settings.AutoRefreshRate)
+        if (selector.UseDefaultMode)
         {
             return SetDefaultDisplayModeAsync();
         }
 
-        if (!TryGetCurrentDisplay(out var display, out var currentMode))
+        var display = HdmiDisplayInformation.GetForCurrentView();
+        if (display?.GetCurrentDisplayMode() is not { } currentMode)
         {
             return Task.CompletedTask;
         }
 
-        var modes = GetRefreshRateMatches(display, _originalMode ?? currentMode, frameRate);
-        return ApplyDisplayModeAsync(display, currentMode, modes, skipCurrentMode: true);
+        var original = _originalMode ?? currentMode;
+        var resolution = (original.ResolutionWidthInRawPixels, original.ResolutionHeightInRawPixels);
+        var modes = display.GetSupportedDisplayModes().Select(DescribeMode);
+        var candidates = selector.GetCandidates(modes, resolution);
+        return ApplyDisplayModeAsync(display, currentMode, candidates, skipCurrentMode: selector.KeepResolution);
     }
 
-    private static bool TryGetCurrentDisplay(out HdmiDisplayInformation display, out HdmiDisplayMode currentMode)
+    private static DisplayMode<HdmiDisplayMode> DescribeMode(HdmiDisplayMode mode)
     {
-        display = HdmiDisplayInformation.GetForCurrentView();
-        currentMode = display?.GetCurrentDisplayMode();
-        return currentMode != null;
+        return new DisplayMode<HdmiDisplayMode>(
+            mode,
+            mode.ResolutionWidthInRawPixels,
+            mode.ResolutionHeightInRawPixels,
+            mode.RefreshRate,
+            mode.StereoEnabled,
+            mode.IsSmpte2084Supported,
+            mode.IsDolbyVisionLowLatencySupported);
     }
 
     private async Task ApplyDisplayModeAsync(
@@ -110,126 +103,6 @@ public sealed class FullScreenManager : IFullScreenManager
         await SetDefaultDisplayModeAsync().ConfigureAwait(true);
     }
 
-    private static IEnumerable<HdmiDisplayMode> GetRefreshRateMatches(HdmiDisplayInformation display, HdmiDisplayMode original, double frameRate)
-    {
-        if (frameRate <= 0 || double.IsNaN(frameRate) || double.IsInfinity(frameRate))
-        {
-            return Enumerable.Empty<HdmiDisplayMode>();
-        }
-
-        // Match whole multiples at the original resolution, e.g. 50 Hz for 25 fps.
-        return display.GetSupportedDisplayModes()
-            .Where(mode => !mode.StereoEnabled
-                && mode.ResolutionWidthInRawPixels == original.ResolutionWidthInRawPixels
-                && mode.ResolutionHeightInRawPixels == original.ResolutionHeightInRawPixels)
-            .Select(mode =>
-            {
-                var multiple = Math.Round(mode.RefreshRate / frameRate);
-                var error = Math.Abs(mode.RefreshRate - (multiple * frameRate));
-                return (Mode: mode, Multiple: multiple, Error: error);
-            })
-            .Where(match => match.Multiple >= 1 && match.Error <= 0.5)
-            .OrderBy(match => match.Error)
-            .ThenBy(match => match.Mode.RefreshRate)
-            .Select(match => match.Mode);
-    }
-
-    private HdmiDisplayHdrOption GetHdmiDisplayHdrOption(HdmiDisplayInformation hdmiDisplayInformation, string videoRangeType)
-    {
-        if (hdmiDisplayInformation == null)
-        {
-            return HdmiDisplayHdrOption.None;
-        }
-
-        var supportedDisplayModes = hdmiDisplayInformation.GetSupportedDisplayModes().Where(e => !e.StereoEnabled);
-        var displaySupportsDoVi = supportedDisplayModes.Any(mode => mode.IsDolbyVisionLowLatencySupported);
-        var displaySupportsHdr = supportedDisplayModes.Any(mode => mode.IsSmpte2084Supported);
-
-        var hdrOtherwiseSdr =
-            displaySupportsHdr ? HdmiDisplayHdrOption.Eotf2084 : HdmiDisplayHdrOption.None;
-        var doViOtherwiseHdrOtherwiseSdr =
-            displaySupportsDoVi ? HdmiDisplayHdrOption.DolbyVisionLowLatency : hdrOtherwiseSdr;
-
-        switch (videoRangeType)
-        {
-            // Xbox only supports DOVI profile 5
-            case "DOVI":
-                return doViOtherwiseHdrOtherwiseSdr;
-            case "DOVIWithHDR10":
-            case "DOVIWithHLG":
-            case "HDR":
-            case "HDR10":
-            case "HDR10Plus":
-            case "HLG":
-                return hdrOtherwiseSdr;
-            case "DOVIWithSDR":
-            case "SDR":
-            case "Unknown":
-            default:
-                return HdmiDisplayHdrOption.None;
-        }
-    }
-
-    private static Func<HdmiDisplayMode, bool> RefreshRateMatches(double refreshRate)
-    {
-        return mode => Math.Abs(refreshRate - mode.RefreshRate) <= 0.5;
-    }
-
-    private static Func<HdmiDisplayMode, bool> MinRefreshRateMatches(double refreshRate)
-    {
-        return mode => mode.RefreshRate >= refreshRate;
-    }
-
-    private static Func<HdmiDisplayMode, bool> ResolutionMatches(uint width, uint height)
-    {
-        return mode => mode.ResolutionWidthInRawPixels == width || mode.ResolutionHeightInRawPixels == height;
-    }
-
-    private static Func<HdmiDisplayMode, bool> MinResolutionMatches(uint width, uint height)
-    {
-        return mode => mode.ResolutionWidthInRawPixels >= width || mode.ResolutionHeightInRawPixels >= height;
-    }
-
-    private static Func<HdmiDisplayMode, bool> HdmiDisplayHdrOptionMatches(HdmiDisplayHdrOption hdmiDisplayHdrOption)
-    {
-        return mode =>
-            hdmiDisplayHdrOption == HdmiDisplayHdrOption.None ||
-            (hdmiDisplayHdrOption == HdmiDisplayHdrOption.DolbyVisionLowLatency && mode.IsDolbyVisionLowLatencySupported) ||
-            (hdmiDisplayHdrOption == HdmiDisplayHdrOption.Eotf2084 && mode.IsSmpte2084Supported);
-    }
-
-    private IEnumerable<HdmiDisplayMode> GetBestDisplayMode(HdmiDisplayInformation hdmiDisplayInformation, uint videoWidth, uint videoHeight, double videoFrameRate, HdmiDisplayHdrOption hdmiDisplayHdrOption)
-    {
-        var supportedHdmiDisplayModes = hdmiDisplayInformation.GetSupportedDisplayModes().Where(e => !e.StereoEnabled);
-
-        // `GetHdmiDisplayHdrOption(...)` ensures the HdmiDisplayHdrOption is always a mode the display supports
-        var hdmiDisplayModes = supportedHdmiDisplayModes.Where(HdmiDisplayHdrOptionMatches(hdmiDisplayHdrOption)).ToArray();
-
-        if (Central.Settings.AutoResolution)
-        {
-            var matchingResolution = hdmiDisplayModes.Where(ResolutionMatches(videoWidth, videoHeight)).ToArray();
-            if (matchingResolution.Any())
-            {
-                hdmiDisplayModes = matchingResolution;
-            }
-        }
-
-        if (Central.Settings.AutoRefreshRate)
-        {
-            var matchingRefreshRates = hdmiDisplayModes.Where(RefreshRateMatches(videoFrameRate)).ToArray();
-            if (matchingRefreshRates.Any())
-            {
-                return matchingRefreshRates;
-            }
-        }
-
-        return hdmiDisplayModes
-            .Where(MinResolutionMatches(videoWidth, videoHeight))
-            .Where(MinRefreshRateMatches(videoFrameRate))
-            .OrderBy(e => e.ResolutionHeightInRawPixels * e.ResolutionWidthInRawPixels)
-            .ThenBy(e => e.RefreshRate);
-    }
-
     private async Task SetDefaultDisplayModeAsync()
     {
         if (_originalMode != null && HdmiDisplayInformation.GetForCurrentView() is { } display)
@@ -254,12 +127,15 @@ public sealed class FullScreenManager : IFullScreenManager
                 await _displayModeReady.WaitAsync().ConfigureAwait(true);
                 try
                 {
-                    var videoWidth = (uint)args.GetNamedNumber("videoWidth");
-                    var videoHeight = (uint)args.GetNamedNumber("videoHeight");
-                    var videoFrameRate = args.GetNamedNumber("videoFrameRate");
-                    var videoRangeType = args.GetNamedString("videoRangeType");
+                    var selector = new DisplayModeSelector<HdmiDisplayMode>(
+                        (uint)args.GetNamedNumber("videoWidth"),
+                        (uint)args.GetNamedNumber("videoHeight"),
+                        args.GetNamedNumber("videoFrameRate"),
+                        args.GetNamedString("videoRangeType"),
+                        Central.Settings.AutoResolution,
+                        Central.Settings.AutoRefreshRate);
 
-                    await SwitchToBestDisplayModeAsync(videoWidth, videoHeight, videoFrameRate, videoRangeType).ConfigureAwait(true);
+                    await SwitchToBestDisplayModeAsync(selector).ConfigureAwait(true);
                 }
                 catch (Exception ex)
                 {

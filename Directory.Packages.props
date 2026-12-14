@@ -29,4 +29,9 @@
         <PackageVersion Include="VideoLAN.LibVLC.UWP" Version="3.3.2" />
         <PackageVersion Include="LibVLCSharp.UWP" Version="3.10.2" />        
     </ItemGroup>
+    <ItemGroup Label="Test Dependencies">
+        <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+        <PackageVersion Include="xunit" Version="2.9.3" />
+        <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+    </ItemGroup>
 </Project>
