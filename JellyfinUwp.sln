@@ -15,6 +15,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 		Directory.Packages.props = Directory.Packages.props
 	EndProjectSection
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Tests", "Jellyfin.Tests\Jellyfin.Tests.csproj", "{C1EB2D24-2C7E-4295-9B40-8622651A87A5}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|ARM = Debug|ARM
@@ -51,6 +53,22 @@ Global
 		{9BA6E54B-B71A-4C79-8D15-F6C3335432E9}.Release|x86.ActiveCfg = Release|x86
 		{9BA6E54B-B71A-4C79-8D15-F6C3335432E9}.Release|x86.Build.0 = Release|x86
 		{9BA6E54B-B71A-4C79-8D15-F6C3335432E9}.Release|x86.Deploy.0 = Release|x86
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Debug|ARM.ActiveCfg = Debug|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Debug|ARM.Build.0 = Debug|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Debug|ARM64.ActiveCfg = Debug|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Debug|ARM64.Build.0 = Debug|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Debug|x64.Build.0 = Debug|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Debug|x86.Build.0 = Debug|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Release|ARM.ActiveCfg = Release|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Release|ARM.Build.0 = Release|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Release|ARM64.ActiveCfg = Release|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Release|ARM64.Build.0 = Release|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Release|x64.ActiveCfg = Release|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Release|x64.Build.0 = Release|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Release|x86.ActiveCfg = Release|Any CPU
+		{C1EB2D24-2C7E-4295-9B40-8622651A87A5}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
