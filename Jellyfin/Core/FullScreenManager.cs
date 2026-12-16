@@ -194,9 +194,12 @@ public sealed class FullScreenManager : IFullScreenManager
                     var videoFrameRate = args.GetNamedNumber("videoFrameRate");
                     var videoRangeType = args.GetNamedString("videoRangeType");
 
-                    var hdmiDisplayInformation = HdmiDisplayInformation.GetForCurrentView();
-                    var hdmiDisplayHdrOption = GetHdmiDisplayHdrOption(hdmiDisplayInformation, videoRangeType);
-                    await SwitchToBestDisplayMode(videoWidth, videoHeight, videoFrameRate, hdmiDisplayHdrOption).ConfigureAwait(true);
+                    if (videoRangeType != "SDR" || Central.Settings.AutoResolution || Central.Settings.AutoRefreshRate)
+                    {
+                        var hdmiDisplayInformation = HdmiDisplayInformation.GetForCurrentView();
+                        var hdmiDisplayHdrOption = GetHdmiDisplayHdrOption(hdmiDisplayInformation, videoRangeType);
+                        await SwitchToBestDisplayMode(videoWidth, videoHeight, videoFrameRate, hdmiDisplayHdrOption).ConfigureAwait(true);
+                    }
                 }
                 catch (Exception ex)
                 {
